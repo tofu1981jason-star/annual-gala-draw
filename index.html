@@ -99,18 +99,21 @@ const canvas=el('nameField'), ctx=canvas.getContext('2d');
 const phrases=['2028','新年快乐','共赴新程','同心同行'];
 const mask=document.createElement('canvas'), ink=mask.getContext('2d',{willReadFrequently:true});
 const motes=Array.from({length:950},()=>({x:Math.random(),y:Math.random(),speed:.11+Math.random()*.48,alpha:.22+Math.random()*.58,index:Math.floor(Math.random()*10000)}));
-let maskKey='', points=[];
+let maskKey='', points=[], lastBackdrop='';
+const outlines=new Map(), nameSprites=new Map();
 const clamp=(value,low,high)=>Math.max(low,Math.min(high,value));
 const ease=value=>{const t=clamp(value,0,1);return t*t*(3-2*t)};
 function resize(node,context){
- const w=node.clientWidth,h=node.clientHeight,d=Math.min(devicePixelRatio,2);
+ const w=node.clientWidth,h=node.clientHeight,d=Math.min(devicePixelRatio,1.5,1920/(w||1),1080/(h||1));
  if(node.width!==Math.round(w*d)||node.height!==Math.round(h*d)){node.width=Math.round(w*d);node.height=Math.round(h*d)}
  context.setTransform(d,0,0,d,0,0);context.clearRect(0,0,w,h);
  return [w,h]
 }
 function phrasePoints(phrase,w,h){
- const key=phrase+'/'+w+'/'+h;if(key===maskKey)return points;
- maskKey=key;points=[];
+ const key=w+'/'+h;
+ if(key!==maskKey){maskKey=key;outlines.clear()}
+ if(outlines.has(phrase))return outlines.get(phrase);
+ points=[];
  const stepX=w<580?10:19,stepY=w<580?7:10;
  mask.width=Math.ceil(w/stepX);mask.height=Math.ceil(h/stepY);
  const size=Math.min(w/(phrase==='2028'?2.38:4.25),h*.49,420);
@@ -122,10 +125,33 @@ function phrasePoints(phrase,w,h){
  for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
   if(pixels[(y*mask.width+x)*4+3]>100)points.push([x*stepX+stepX/2,y*stepY+stepY/2])
  }
+ if(points.length>400)points=Array.from({length:400},(_,i)=>points[Math.floor(i*points.length/400)]);
+ outlines.set(phrase,points);
  return points
 }
+function nameSprite(name,bold){
+ const key=(bold?'b':'n')+name;
+ if(nameSprites.has(key))return nameSprites.get(key);
+ const image=document.createElement('canvas'), brush=image.getContext('2d');
+ const font=(bold?'800 ':'600 ')+'25px system-ui,"Microsoft YaHei"';
+ brush.font=font;
+ const measured=brush.measureText(name)?.width??name.length*25;
+ image.width=Math.min(420,Math.max(2,Math.ceil(measured)+4));image.height=34;
+ brush.font=font;brush.textAlign='center';brush.textBaseline='alphabetic';brush.fillStyle='#ffdbb0';
+ brush.fillText(name,image.width/2,26,image.width-4||1);
+ if(nameSprites.size>=500)nameSprites.delete(nameSprites.keys().next().value);
+ nameSprites.set(key,image);
+ return image
+}
 function paint(time){
- const [w,h]=resize(canvas,ctx);
+ const w=canvas.clientWidth,h=canvas.clientHeight;
+ if(w&&h&&maskKey!==w+'/'+h)for(const phrase of phrases)phrasePoints(phrase,w,h);
+ const backdrop=w+'/'+h+'/'+revealTime;
+ if(!spinning&&lastBackdrop===backdrop){
+  paintConfetti(time);requestAnimationFrame(paint);return
+ }
+ lastBackdrop=spinning?'':backdrop;
+ resize(canvas,ctx);
  const elapsed=Math.max(0,time-startedAt), cycle=elapsed%7600;
  const slow=motionQuery.matches, isBackdrop=!spinning;
  const running=spinning&&!slow;
@@ -156,13 +182,13 @@ function paint(time){
   const px=x+(target?target[0]-x:0)*amount;
   const py=y+(target?target[1]-y:0)*amount+Math.sin(i*2.3)*1.2*amount;
   const name=visibleNames[m.index%visibleNames.length];
-  ctx.font=(near?'800 ':'600 ')+size+'px system-ui,"Microsoft YaHei"';
-  ctx.fillStyle='rgba(255,219,176,'+opacity+')';
-  ctx.shadowColor='#f1a76c88';ctx.shadowBlur=isBackdrop?3:near?8*(1-amount):0;
+  const sprite=nameSprite(name,near);
   const maxWidth=Math.min(w*.39,flowSize*12);
-  ctx.fillText(name,px,py,maxWidth+((w<580?12:24)-maxWidth)*amount);
+  const drawWidth=Math.min(sprite.width*(size/25),maxWidth+((w<580?12:24)-maxWidth)*amount);
+  ctx.globalAlpha=opacity;
+  ctx.drawImage(sprite,px-drawWidth*.5,py-26*size/25,drawWidth,34*size/25);
  }
- ctx.shadowBlur=0;
+ ctx.globalAlpha=1;
  paintConfetti(time);
  requestAnimationFrame(paint)
 }
@@ -284,6 +310,7 @@ el('pictureFile').onchange=async event=>{
 };
 
 function render(){
+ lastBackdrop='';
  el('title').textContent=state.title;
  el('prize').replaceChildren(...state.prizes.map((p,i)=>new Option(p.name+' · 剩余 '+remaining(p)+' 名',i)));
  el('prize').value=String(selected);

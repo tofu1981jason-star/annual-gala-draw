@@ -109,6 +109,9 @@ function resize(node,context){
  context.setTransform(d,0,0,d,0,0);context.clearRect(0,0,w,h);
  return [w,h]
 }
+function phraseSize(phrase,w,h){
+ return Math.min(w/(phrase==='2028'?2.38:4.25),h*.49,420);
+}
 function phrasePoints(phrase,w,h){
  const key=w+'/'+h;
  if(key!==maskKey){maskKey=key;outlines.clear()}
@@ -116,7 +119,7 @@ function phrasePoints(phrase,w,h){
  points=[];
  const stepX=w<580?10:19,stepY=w<580?7:10;
  mask.width=Math.ceil(w/stepX);mask.height=Math.ceil(h/stepY);
- const size=Math.min(w/(phrase==='2028'?2.38:4.25),h*.49,420);
+ const size=phraseSize(phrase,w,h);
  ink.scale(1/stepX,1/stepY);
  ink.font='900 '+size+'px "Microsoft YaHei", system-ui';
  ink.textAlign='center';ink.textBaseline='middle';ink.fillStyle='#fff';
@@ -156,7 +159,16 @@ function paint(time){
  const slow=motionQuery.matches, isBackdrop=!spinning;
  const running=spinning&&!slow;
  const formation=running?ease((cycle-2350)/1000)*ease((7500-cycle)/1000):0;
- const targets=formation>0?phrasePoints(phrases[Math.floor(elapsed/7600)%phrases.length],w,h):[];
+ const phrase=phrases[Math.floor(elapsed/7600)%phrases.length];
+ const targets=formation>0?phrasePoints(phrase,w,h):[];
+ if(formation>.53){
+  ctx.font='900 '+phraseSize(phrase,w,h)+'px "Microsoft YaHei", system-ui';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.globalAlpha=.76*ease((formation-.53)/.47);
+  ctx.fillStyle='#ffdaa0';
+  ctx.fillText(phrase,w*.5,h*.53);
+  ctx.globalAlpha=1;ctx.textBaseline='alphabetic'
+ }
  const flowCount=w<580?100:190;
  const total=Math.max(flowCount,targets.length);
  const visibleNames=activeNames;
@@ -184,8 +196,14 @@ function paint(time){
   const name=visibleNames[m.index%visibleNames.length];
   const sprite=nameSprite(name,near);
   const maxWidth=Math.min(w*.39,flowSize*12);
-  const drawWidth=Math.min(sprite.width*(size/25),maxWidth+((w<580?12:24)-maxWidth)*amount);
-  ctx.globalAlpha=opacity;
+  if(amount>.35){
+   ctx.fillStyle='#fff0c9';ctx.globalAlpha=.39*ease((amount-.35)/.65);
+   const glint=w<580?1:1.8;
+   ctx.fillRect(px,py,glint,glint)
+  }
+  const drawWidth=Math.min(sprite.width*(size/25),maxWidth);
+  ctx.globalAlpha=opacity*(1-ease((amount-.3)/.55));
+  if(ctx.globalAlpha<.015)continue;
   ctx.drawImage(sprite,px-drawWidth*.5,py-26*size/25,drawWidth,34*size/25);
  }
  ctx.globalAlpha=1;

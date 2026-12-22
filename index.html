@@ -135,7 +135,7 @@ function phrasePoints(phrase,w,h){
  if(key!==maskKey){maskKey=key;outlines.clear()}
  if(outlines.has(phrase))return outlines.get(phrase);
  points=[];
- const stepX=Math.max(9,w/105),stepY=Math.max(5,h/119);
+ const stepX=clamp(w/115,9,17),stepY=stepX*.355;
  mask.width=Math.ceil(w/stepX);mask.height=Math.ceil(h/stepY);
  const size=phraseSize(phrase,w,h);
  ink.scale(1/stepX,1/stepY);
@@ -144,9 +144,9 @@ function phrasePoints(phrase,w,h){
  ink.fillText(phrase,w*.5,h*.53);
  const pixels=ink.getImageData(0,0,mask.width,mask.height).data;
  for(let y=0;y<mask.height;y++)for(let x=0;x<mask.width;x++){
-  if(pixels[(y*mask.width+x)*4+3]>110){const m=motes[(y*mask.width+x)%motes.length];points.push([(x+.23+m.x*.54)*stepX,(y+.25+m.y*.50)*stepY])}
+  if(pixels[(y*mask.width+x)*4+3]>110){const m=motes[(y*mask.width+x)%motes.length];points.push([(x+.43+m.x*.14)*stepX,(y+.42+m.y*.16)*stepY,stepX])}
  }
- if(points.length>1450)points=Array.from({length:1450},(_,i)=>points[Math.floor(i*points.length/1450)]);
+ 
  outlines.set(phrase,points);
  return points
 }
@@ -164,6 +164,7 @@ function nameSprite(name,bold){
  nameSprites.set(key,image);
  return image
 }
+let heldPhrase=null;
 function paint(time){
  const w=canvas.clientWidth,h=canvas.clientHeight;
  if(w&&h&&maskKey!==w+'/'+h)for(const phrase of phrases)phrasePoints(phrase,w,h);
@@ -172,17 +173,21 @@ function paint(time){
   paintConfetti(time);requestAnimationFrame(paint);return
  }
  lastBackdrop=spinning?'':backdrop;
- resize(canvas,ctx);
- const elapsed=Math.max(0,time-startedAt)*1.776, cycle=elapsed%7600;
+ const elapsed=Math.max(0,time-startedAt)*1.776, cycle=elapsed%9000;
  const slow=motionQuery.matches, isBackdrop=!spinning;
  const running=spinning&&!slow;
- const formation=running?ease((cycle-2350)/1000)*ease((7500-cycle)/1000):0;
- const phrase=phrases[Math.floor(elapsed/7600)%phrases.length];
+ const formation=running?ease((cycle-2350)/1000)*ease((8900-cycle)/1000):0;
+ const phrase=phrases[Math.floor(elapsed/9000)%phrases.length];
  const targets=formation>0?phrasePoints(phrase,w,h):[];
+ if(formation===1&&heldPhrase===targets){
+  requestAnimationFrame(paint);return
+ }
+ heldPhrase=formation===1?targets:null;
+ resize(canvas,ctx);
  const flowCount=w<580?125:255;
  const total=Math.max(flowCount,targets.length);
  const visibleNames=activeNames;
- const drift=slow?0:running?elapsed:time*.912;
+ const drift=slow?0:running?elapsed*1.2:time*1.0944;
  ctx.textAlign='center';
  for(let i=0;visibleNames.length&&i<total;i++){
   const m=motes[i%motes.length], target=targets[i];
@@ -202,7 +207,7 @@ function paint(time){
    baseOpacity*(target?1-amount:1-formation)+amount*(.58+.4*m.alpha);
   if(opacity<.015)continue;
   const px=x+(target?target[0]-x:0)*amount;
-  const py=y+(target?target[1]-y:0)*amount+Math.sin(i*2.3)*1.2*amount;
+  const py=y+(target?target[1]-y:0)*amount;
   const name=visibleNames[m.index%visibleNames.length];
   const sprite=nameSprite(name,near);
   const maxWidth=Math.min(w*.39,flowSize*12);
@@ -213,9 +218,9 @@ function paint(time){
   if(amount>.35){
    const shortName=name.endsWith('有限公司')?name.slice(0,-4):name;
    const micro=nameSprite(Array.from(shortName).slice(0,4).join('')||name,false);
-   const microHeight=(w<580?3.6:5.4)*(0.84+.3*m.alpha);
-   const microWidth=micro.width*microHeight/34;
-   ctx.globalAlpha=(.46+.51*m.alpha)*(1-labelScale);
+   const microHeight=target[2]*(.35+.04*m.alpha);
+   const microWidth=Math.min(target[2]*.99,micro.width*microHeight/34);
+   ctx.globalAlpha=(.66+.39*m.alpha)*(1-labelScale);
    ctx.drawImage(micro,px-microWidth*.5,py-microHeight*.75,microWidth,microHeight)
   }
  }

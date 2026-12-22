@@ -173,11 +173,14 @@ function paint(time){
   paintConfetti(time);requestAnimationFrame(paint);return
  }
  lastBackdrop=spinning?'':backdrop;
- const elapsed=Math.max(0,time-startedAt)*1.776, cycle=elapsed%9000;
+ const elapsed=Math.max(0,time-startedAt)*1.776;
+ const extraScroll=1000*1.776;
+ const cycleDuration=9000+extraScroll;
+ const cycle=elapsed%cycleDuration-extraScroll;
  const slow=motionQuery.matches, isBackdrop=!spinning;
  const running=spinning&&!slow;
  const formation=running?ease((cycle-2350)/1000)*ease((8900-cycle)/1000):0;
- const phrase=phrases[Math.floor(elapsed/9000)%phrases.length];
+ const phrase=phrases[Math.floor(elapsed/cycleDuration)%phrases.length];
  const targets=formation>0?phrasePoints(phrase,w,h):[];
  if(formation===1&&heldPhrase===targets){
   requestAnimationFrame(paint);return
@@ -187,7 +190,7 @@ function paint(time){
  const flowCount=w<580?125:255;
  const total=Math.max(flowCount,targets.length);
  const visibleNames=activeNames;
- const drift=slow?0:running?elapsed*1.2:time*1.0944;
+ const drift=slow?0:running?elapsed*1.56:time*1.0944;
  ctx.textAlign='center';
  for(let i=0;visibleNames.length&&i<total;i++){
   const m=motes[i%motes.length], target=targets[i];
